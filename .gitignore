@@ -1,0 +1,5 @@
+__pycache__/
+venv/
+informe*.json
+*.log
+!ejemplos/auth-ejemplo.log

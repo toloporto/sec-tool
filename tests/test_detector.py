@@ -1,0 +1,89 @@
+import gzip
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import detector
+import escaner_puertos
+
+EJEMPLO = Path(__file__).resolve().parent.parent / "ejemplos" / "auth-ejemplo.log"
+
+
+class TestDetector(unittest.TestCase):
+    def test_ejemplo_cuenta_y_alerta(self):
+        informe = detector.analizar([EJEMPLO], umbral=5, top=10)
+        self.assertEqual(informe["total_failed"], 9)
+        self.assertEqual(informe["ips_distintas"], 3)
+        self.assertEqual(len(informe["alerts"]), 1)
+        alerta = informe["alerts"][0]
+        self.assertEqual(alerta["ip"], "203.0.113.7")
+        self.assertEqual(alerta["intentos"], 6)
+        self.assertEqual(alerta["usuarios"], {"admin": 2, "root": 2, "antolin": 2})
+        self.assertEqual(alerta["primera_vez"], "Dec 28 10:01:11")
+        self.assertEqual(alerta["ultima_vez"], "Dec 28 10:01:26")
+
+    def test_programas_y_lineas_por_log(self):
+        informe = detector.analizar([EJEMPLO], umbral=5, top=10)
+        self.assertEqual(informe["programas"], {"sshd": 10, "sudo": 1})
+        self.assertEqual(informe["lineas_por_log"], {str(EJEMPLO): 11})
+        self.assertEqual(informe["fallos_autenticacion_pam"], 0)
+
+    def test_fallos_pam(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "auth.log"
+            ruta.write_text(
+                "Dec 28 10:00:00 equipo sudo: pam_unix(sudo:auth): "
+                "authentication failure; logname=antolin uid=1000\n",
+                encoding="utf-8",
+            )
+            informe = detector.analizar([ruta], umbral=5, top=10)
+        self.assertEqual(informe["fallos_autenticacion_pam"], 1)
+        self.assertEqual(informe["programas"], {"sudo": 1})
+
+    def test_umbral_alto_sin_alertas(self):
+        informe = detector.analizar([EJEMPLO], umbral=100, top=10)
+        self.assertEqual(informe["alerts"], [])
+
+    def test_log_comprimido_gz(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "auth.log.2.gz"
+            with gzip.open(ruta, "wt", encoding="utf-8") as f:
+                f.write(EJEMPLO.read_text(encoding="utf-8"))
+            informe = detector.analizar([ruta], umbral=5, top=10)
+        self.assertEqual(informe["total_failed"], 9)
+
+    def test_rotados_en_orden_cronologico(self):
+        # Como «auth.log*»: primero el actual, luego el rotado más antiguo.
+        linea = ("{fecha} equipo sshd[1]: Failed password for antolin "
+                 "from 203.0.113.7 port 51234 ssh2\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            actual = Path(tmp) / "auth.log"
+            rotado = Path(tmp) / "auth.log.1"
+            actual.write_text(linea.format(fecha="Dec 28 10:00:00"), encoding="utf-8")
+            rotado.write_text(linea.format(fecha="Dec 21 09:00:00"), encoding="utf-8")
+            os.utime(rotado, (1_000_000, 1_000_000))
+            os.utime(actual, (2_000_000, 2_000_000))
+            informe = detector.analizar([actual, rotado], umbral=5, top=10)
+        detalle = informe["top_ips"][0]
+        self.assertEqual(detalle["primera_vez"], "Dec 21 09:00:00")
+        self.assertEqual(detalle["ultima_vez"], "Dec 28 10:00:00")
+
+    def test_codigo_salida_con_alerta(self):
+        self.assertEqual(detector.main([str(EJEMPLO)]), 1)
+
+    def test_codigo_salida_log_inexistente(self):
+        self.assertEqual(detector.main(["/no/existe/auth.log"]), 2)
+
+
+class TestEscaner(unittest.TestCase):
+    def test_puerto_cerrado(self):
+        # Puerto alto de localhost: normalmente cerrado en un equipo de pruebas.
+        self.assertFalse(escaner_puertos.probe("127.0.0.1", 59999, timeout=0.5))
+
+
+if __name__ == "__main__":
+    unittest.main()
