@@ -139,6 +139,23 @@ permisos 600) para no dejar la clave en el crontab:
 0 * * * * . /etc/sec-tool.env; /usr/bin/python3 /home/antolin/sec-tool/detector.py --salida /var/log/sec-tool-informe.json; /usr/bin/python3 /home/antolin/sec-tool/notificador.py /var/log/sec-tool-informe.json --estado /var/log/sec-tool-estado.json
 ```
 
+## Gráficas de actividad (fase 4)
+
+`graficas.py` convierte el JSON de `detector.py` en un único HTML
+autocontenido, sin JavaScript ni recursos externos, con gráficas de barras
+SVG: intentos fallidos por hora, IPs con más intentos, usuarios más
+atacados y programas que más escriben en el log, más la tabla de alertas.
+Se hizo con SVG y la biblioteca estándar en vez de `matplotlib` para
+mantener la promesa del proyecto: sin venv y sin instalar paquetes.
+
+```bash
+python3 detector.py ejemplos/auth-ejemplo.log --salida /tmp/informe.json
+python3 graficas.py /tmp/informe.json --salida informe.html
+xdg-open informe.html
+```
+
+El JSON incluye ahora `intentos_por_hora`, que alimenta la primera gráfica.
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -170,7 +187,7 @@ propio sistema cuando entra en bucle.
 | 1 | JSON + umbral | `re`, `json`, `argparse` |
 | 2 | Monitor con cron + escáner de puertos | `socket`, `concurrent.futures` |
 | 3 | Notificación por email sin repetir alertas ✅ | `smtplib` |
-| 4 | Gráficas de actividad | `matplotlib` |
+| 4 | Gráficas de actividad en HTML/SVG ✅ | biblioteca estándar (sin `matplotlib`) |
 | 5 | Envío a Wazuh/ELK | `requests` |
 
 ## Estructura
@@ -179,12 +196,14 @@ propio sistema cuando entra en bucle.
 sec-tool/
 ├── detector.py              # analizador de logs SSH
 ├── notificador.py           # aviso por email sin repetir alertas
+├── graficas.py              # informe HTML con gráficas SVG
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
 ├── tests/
 │   ├── test_detector.py
-│   └── test_notificador.py
+│   ├── test_notificador.py
+│   └── test_graficas.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```

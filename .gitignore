@@ -1,5 +1,6 @@
 __pycache__/
 venv/
 informe*.json
+informe*.html
 *.log
 !ejemplos/auth-ejemplo.log

@@ -55,6 +55,7 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
     primera_vez: dict[str, str] = {}
     ultima_vez: dict[str, str] = {}
     programas: Counter[str] = Counter()
+    intentos_por_hora: Counter[str] = Counter()
     lineas_por_log: dict[str, int] = {}
     fallos_pam = 0
     lineas_leidas = 0
@@ -89,6 +90,9 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
                 if fecha:
                     primera_vez.setdefault(ip, fecha.group("fecha"))
                     ultima_vez[ip] = fecha.group("fecha")
+                    hora = re.search(r"(\d{2}):\d{2}:\d{2}", fecha.group("fecha"))
+                    if hora:
+                        intentos_por_hora[hora.group(1)] += 1
 
     def detalle(ip: str, n: int) -> dict:
         return {
@@ -106,6 +110,7 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
         "lineas_leidas": lineas_leidas,
         "lineas_por_log": lineas_por_log,
         "programas": dict(programas.most_common(10)),
+        "intentos_por_hora": dict(sorted(intentos_por_hora.items())),
         "fallos_autenticacion_pam": fallos_pam,
         "umbral": umbral,
         "total_failed": sum(intentos.values()),
