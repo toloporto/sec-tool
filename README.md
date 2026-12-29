@@ -102,6 +102,43 @@ python3 -m unittest discover -s tests -v
 (En `/etc/crontab` o con `sudo crontab -e`, porque leer `auth.log`
 requiere privilegios.)
 
+## Aviso por email sin repetir alertas (fase 3)
+
+`notificador.py` lee el JSON de `detector.py` y envía un correo solo
+cuando una IP supera el umbral por primera vez o sus intentos se duplican
+desde el último aviso (escalada: 6 → 12 → 24…). Sin esa memoria, el cron
+cada hora reenviaría la misma alerta mientras la IP siga en el log.
+
+Probarlo sin enviar nada, con el log de ejemplo:
+
+```bash
+python3 detector.py ejemplos/auth-ejemplo.log --salida /tmp/informe.json
+python3 notificador.py /tmp/informe.json --seco
+```
+
+El modo `--seco` muestra el correo tal cual saldría, sin enviarlo y sin
+crear el fichero de estado. Para enviar de verdad, las credenciales van en
+variables de entorno, nunca en el código ni en el repo (para Gmail hace
+falta una *contraseña de aplicación* con la verificación en dos pasos
+activada, no la contraseña de la cuenta):
+
+```bash
+export SEC_TOOL_SMTP_HOST=smtp.gmail.com
+export SEC_TOOL_SMTP_USUARIO=tu-cuenta@gmail.com
+export SEC_TOOL_SMTP_CLAVE='contraseña-de-aplicación'
+export SEC_TOOL_DESTINO=tu-cuenta@gmail.com   # opcional
+python3 notificador.py /tmp/informe.json
+```
+
+Si el envío falla, el estado no se actualiza y el siguiente cron reintenta:
+ningún aviso se pierde en silencio. Cron completo cada hora, con las
+variables en un fichero legible solo por root (`/etc/sec-tool.env`,
+permisos 600) para no dejar la clave en el crontab:
+
+```cron
+0 * * * * . /etc/sec-tool.env; /usr/bin/python3 /home/antolin/sec-tool/detector.py --salida /var/log/sec-tool-informe.json; /usr/bin/python3 /home/antolin/sec-tool/notificador.py /var/log/sec-tool-informe.json --estado /var/log/sec-tool-estado.json
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -132,7 +169,7 @@ propio sistema cuando entra en bucle.
 |------|--------|----------|
 | 1 | JSON + umbral | `re`, `json`, `argparse` |
 | 2 | Monitor con cron + escáner de puertos | `socket`, `concurrent.futures` |
-| 3 | Notificación por email | `smtplib` |
+| 3 | Notificación por email sin repetir alertas ✅ | `smtplib` |
 | 4 | Gráficas de actividad | `matplotlib` |
 | 5 | Envío a Wazuh/ELK | `requests` |
 
@@ -141,11 +178,13 @@ propio sistema cuando entra en bucle.
 ```
 sec-tool/
 ├── detector.py              # analizador de logs SSH
+├── notificador.py           # aviso por email sin repetir alertas
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
 ├── tests/
-│   └── test_detector.py
+│   ├── test_detector.py
+│   └── test_notificador.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
