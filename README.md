@@ -318,6 +318,17 @@ python3 auditor_web.py http://127.0.0.1:3000
 python3 auditor_web.py https://tu-servicio --json
 ```
 
+## Auditor de autenticación (curso 2, lección 2)
+
+`auditor_auth.py` comprueba qué expone un servicio web propio sin
+credenciales: documentación de API abierta, ficheros sensibles
+(`/.env`, `/.git/config`) y banderas de las cookies de sesión
+(`HttpOnly`, `SameSite`, `Secure` con HTTPS).
+
+```bash
+python3 auditor_auth.py http://127.0.0.1:8000
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -361,6 +372,7 @@ propio sistema cuando entra en bucle.
 | Curso 9 | ufw activo sin romper Docker ✅ | ufw, `DOCKER-USER` |
 | Curso 10 | Vigilante con aviso por email ✅ | `smtplib`, systemd |
 | Curso 2.1 | Auditor web de cabeceras ✅ | `urllib` |
+| Curso 2.2 | Auditor de autenticación ✅ | `urllib` |
 
 ## Estructura
 
