@@ -256,6 +256,33 @@ sudo systemctl enable --now sec-tool.timer
 systemctl list-timers sec-tool.timer
 ```
 
+## Cortafuegos sin romper Docker (curso, lección 9)
+
+Docker publica puertos con sus propias reglas NAT y se salta ufw: activar
+ufw protege los procesos locales, pero no los contenedores. La cadena
+`DOCKER-USER` es el hueco que Docker deja para reglas propias.
+
+Receta usada en el portátil del autor (servicios accesibles desde la LAN
+de casa, invisibles en cualquier otra red):
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 192.168.1.0/24 to any port 8000,8080 proto tcp
+sudo ufw enable
+# Y en /etc/ufw/after.rules, para el contenedor publicado en el 3000:
+# *filter
+# :DOCKER-USER - [0:0]
+# -A DOCKER-USER -p tcp -m conntrack --ctorigdstport 3000 -s 192.168.1.0/24 -j RETURN
+# -A DOCKER-USER -p tcp -m conntrack --ctorigdstport 3000 -j DROP
+# -A DOCKER-USER -j RETURN
+# COMMIT
+sudo ufw reload
+```
+
+`--ctorigdstport` es la clave: en `DOCKER-USER` el destino ya es el
+contenedor, pero conntrack recuerda el puerto original publicado.
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -296,6 +323,7 @@ propio sistema cuando entra en bucle.
 | Curso 5 | Reglas de detección MITRE ATT&CK ✅ | `json` |
 | Curso 6 | Bloqueo de IPs con ufw en seco ✅ | `subprocess`, `ipaddress` |
 | Curso 7 | Vigilante con systemd timer ✅ | `pathlib`, systemd |
+| Curso 9 | ufw activo sin romper Docker ✅ | ufw, `DOCKER-USER` |
 
 ## Estructura
 
