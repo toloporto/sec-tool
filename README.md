@@ -329,6 +329,21 @@ credenciales: documentación de API abierta, ficheros sensibles
 python3 auditor_auth.py http://127.0.0.1:8000
 ```
 
+## HTTPS en la LAN con Caddy (curso 2, lección 3)
+
+`proxy/` trae un Caddy en Docker como puerta HTTPS delante de
+Open WebUI: certificado interno, cabeceras de seguridad de la
+lección 1 y HSTS. Los auditores aceptan `--inseguro` para el
+certificado autofirmado de la LAN.
+
+```bash
+cd proxy && docker compose up -d
+python3 ../auditor_web.py https://casa.local:8443 --inseguro
+```
+
+Recuerda la lección 9: Docker se salta ufw, así que el puerto 8443
+necesita su regla en la cadena `DOCKER-USER` para quedar solo en la LAN.
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -373,6 +388,7 @@ propio sistema cuando entra en bucle.
 | Curso 10 | Vigilante con aviso por email ✅ | `smtplib`, systemd |
 | Curso 2.1 | Auditor web de cabeceras ✅ | `urllib` |
 | Curso 2.2 | Auditor de autenticación ✅ | `urllib` |
+| Curso 2.3 | HTTPS en la LAN con Caddy ✅ | Caddy, TLS |
 
 ## Estructura
 

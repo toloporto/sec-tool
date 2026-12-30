@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ssl
 import sys
 import urllib.error
 import urllib.request
@@ -66,11 +67,12 @@ def auditar_cabeceras(cabeceras: dict, es_https: bool = False) -> dict:
     return {"puntuacion": max(puntuacion, 0), "hallazgos": hallazgos}
 
 
-def obtener_cabeceras(url: str) -> tuple[int, dict]:
+def obtener_cabeceras(url: str, inseguro: bool = False) -> tuple[int, dict]:
+    contexto = ssl._create_unverified_context() if inseguro else None
     for metodo in ("HEAD", "GET"):
         peticion = urllib.request.Request(url, method=metodo)
         try:
-            with urllib.request.urlopen(peticion, timeout=10) as r:
+            with urllib.request.urlopen(peticion, timeout=10, context=contexto) as r:
                 return r.status, {k.lower(): v for k, v in r.headers.items()}
         except urllib.error.HTTPError as e:
             if metodo == "HEAD" and e.code in (405, 501):
@@ -83,11 +85,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Audita las cabeceras de seguridad de un servicio web propio.")
     parser.add_argument("url", help="URL a auditar, p. ej. http://127.0.0.1:3000")
+    parser.add_argument("--inseguro", action="store_true",
+                        help="Aceptar certificado autofirmado (LAN)")
     parser.add_argument("--json", action="store_true", help="Salida JSON")
     args = parser.parse_args(argv)
 
     try:
-        estado, cabeceras = obtener_cabeceras(args.url)
+        estado, cabeceras = obtener_cabeceras(args.url, inseguro=args.inseguro)
     except (urllib.error.URLError, OSError, RuntimeError) as e:
         print(f"Error al conectar con {args.url}: {e}", file=sys.stderr)
         return 2

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ssl
 import re
 import sys
 import urllib.error
@@ -68,12 +69,13 @@ def evaluar(estados: dict, cookies: list[str], es_https: bool = False,
     return hallazgos
 
 
-def sondear(base: str) -> tuple[dict, list[str], dict]:
+def sondear(base: str, inseguro: bool = False) -> tuple[dict, list[str], dict]:
+    contexto = ssl._create_unverified_context() if inseguro else None
     estados, cookies, cuerpos = {}, [], {}
     for ruta in RUTAS:
         peticion = urllib.request.Request(base.rstrip("/") + ruta, method="GET")
         try:
-            with urllib.request.urlopen(peticion, timeout=10) as r:
+            with urllib.request.urlopen(peticion, timeout=10, context=contexto) as r:
                 estados[ruta] = r.status
                 cuerpos[ruta] = r.read(4096).decode("utf-8", "ignore")
                 if ruta == "/":
@@ -89,10 +91,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Audita qué expone un servicio web propio sin credenciales.")
     parser.add_argument("url", help="URL base, p. ej. http://127.0.0.1:8000")
+    parser.add_argument("--inseguro", action="store_true",
+                        help="Aceptar certificado autofirmado (LAN)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
-        estados, cookies, cuerpos = sondear(args.url)
+        estados, cookies, cuerpos = sondear(args.url, inseguro=args.inseguro)
     except (urllib.error.URLError, OSError) as e:
         print(f"Error al conectar con {args.url}: {e}", file=sys.stderr)
         return 2
