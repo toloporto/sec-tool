@@ -344,6 +344,17 @@ python3 ../auditor_web.py https://casa.local:8443 --inseguro
 Recuerda la lección 9: Docker se salta ufw, así que el puerto 8443
 necesita su regla en la cadena `DOCKER-USER` para quedar solo en la LAN.
 
+## Auditor de secretos (curso 2, lección 4)
+
+`auditor_secretos.py` busca claves privadas, tokens y contraseñas en
+ficheros y directorios, y avisa si el fichero es legible por todos.
+Nunca imprime el valor. Leer secretos de variables de entorno no se
+marca: es la práctica correcta.
+
+```bash
+python3 auditor_secretos.py ~/sec-tool-github ~/.config/sec-tool
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -389,6 +400,7 @@ propio sistema cuando entra en bucle.
 | Curso 2.1 | Auditor web de cabeceras ✅ | `urllib` |
 | Curso 2.2 | Auditor de autenticación ✅ | `urllib` |
 | Curso 2.3 | HTTPS en la LAN con Caddy ✅ | Caddy, TLS |
+| Curso 2.4 | Auditor de secretos ✅ | regex, permisos |
 
 ## Estructura
 
