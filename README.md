@@ -223,6 +223,22 @@ python3 detector.py /var/log/auth.log --salida informe.json
 python3 reglas.py informe.json
 ```
 
+## Bloqueo de IPs con ufw (curso, lección 6)
+
+`bloqueador.py` lee las detecciones de `reglas.py` y propone bloquear
+con ufw las IPs de severidad media o superior. Por defecto trabaja en
+seco: muestra los comandos sin tocar el cortafuegos. `--aplicar` (con
+sudo) los ejecuta y anota cada bloqueo con su caducidad (24 h por
+defecto); `--limpiar-caducados` propone retirar los vencidos. Nunca
+bloquea IPs privadas, de loopback o de la lista `--permitidas`.
+
+```bash
+python3 reglas.py informe.json > detecciones.json
+python3 bloqueador.py detecciones.json            # en seco
+sudo python3 bloqueador.py detecciones.json --aplicar
+python3 bloqueador.py --limpiar-caducados
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -261,6 +277,7 @@ propio sistema cuando entra en bucle.
 | Curso 3 | Auditor de configuración SSH ✅ | `re`, `json` |
 | Curso 4 | Banner grabbing en el escáner ✅ | `socket` |
 | Curso 5 | Reglas de detección MITRE ATT&CK ✅ | `json` |
+| Curso 6 | Bloqueo de IPs con ufw en seco ✅ | `subprocess`, `ipaddress` |
 
 ## Estructura
 
@@ -272,6 +289,7 @@ sec-tool/
 ├── exportador_siem.py       # eventos ECS para Wazuh/ELK
 ├── auditor_ssh.py           # puntuación y hallazgos de sshd_config
 ├── reglas.py                # detecciones MITRE ATT&CK con severidad
+├── bloqueador.py            # bloqueo ufw en seco, con caducidad
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
@@ -281,7 +299,8 @@ sec-tool/
 │   ├── test_graficas.py
 │   ├── test_exportador_siem.py
 │   ├── test_auditor_ssh.py
-│   └── test_reglas.py
+│   ├── test_reglas.py
+│   └── test_bloqueador.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
