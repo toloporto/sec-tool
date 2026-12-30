@@ -1,14 +1,20 @@
-# sec-tool — Analizador de logs + alertas SSH
+# vigia-linux — Caja de herramientas de ciberdefensa para Linux
 
-[![Tests](https://github.com/toloporto/sec-tool/actions/workflows/tests.yml/badge.svg)](https://github.com/toloporto/sec-tool/actions/workflows/tests.yml)
+[![Tests](https://github.com/toloporto/vigia-linux/actions/workflows/tests.yml/badge.svg)](https://github.com/toloporto/vigia-linux/actions/workflows/tests.yml)
 
-Primer proyecto de ciberdefensa en Linux Mint: lee `/var/log/auth.log`,
-cuenta los intentos de login SSH fallidos por IP, alerta si una IP supera
-un umbral y exporta el informe en JSON, listo para integrar con un SIEM.
+Caja de herramientas de ciberdefensa para Linux, construida lección a
+lección sobre una máquina real con Linux Mint: análisis de logs SSH y
+alertas por email, exportación a SIEM (Wazuh/ELK), reglas MITRE ATT&CK,
+bloqueo con ufw, vigilante horario con systemd, auditoría web
+(cabeceras, autenticación, HTTPS en la LAN), secretos y credenciales
+(incluido el historial de Git) y actualizaciones de imágenes Docker,
+con informes gráficos HTML.
 
-Enseña Python, expresiones regulares, parsing de logs y detección básica.
-Solo usa la biblioteca estándar: **no necesita venv ni instalar paquetes**
-(Python 3 ya viene en Linux Mint).
+Solo usa la biblioteca estándar de Python: **no necesita venv ni
+instalar paquetes** (Python 3 ya viene en Linux Mint).
+
+> El proyecto nació como `sec-tool`; por dentro se mantiene ese nombre
+> en rutas como `~/.config/sec-tool` y en las unidades systemd.
 
 ## Qué hace `detector.py`
 
