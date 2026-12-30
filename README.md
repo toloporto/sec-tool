@@ -96,6 +96,11 @@ python3 escaner_puertos.py 192.168.1.1 --hasta 100
 
 Escanea solo equipos tuyos o con autorización expresa de su dueño.
 
+El escáner lee además el **banner** de cada puerto abierto —el saludo
+del servicio, como `SSH-2.0-OpenSSH_9.6`— y, si el servicio calla, le
+manda una petición HTTP mínima. `--sin-banner` lo desactiva. Escanea
+solo equipos tuyos o con autorización expresa.
+
 ## Tests
 
 ```bash
@@ -237,6 +242,7 @@ propio sistema cuando entra en bucle.
 | Curso 1 | Accesos aceptados y posibles compromisos ✅ | `re` |
 | Curso 2 | Ventana temporal, ataque distribuido y lista blanca ✅ | `datetime` |
 | Curso 3 | Auditor de configuración SSH ✅ | `re`, `json` |
+| Curso 4 | Banner grabbing en el escáner ✅ | `socket` |
 
 ## Estructura
 

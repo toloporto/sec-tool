@@ -22,6 +22,31 @@ def probe(host: str, port: int, timeout: float = 1.0) -> bool:
         return False
 
 
+def leer_banner(host: str, port: int, timeout: float = 1.0) -> str | None:
+    """Lee el saludo del servicio. Muchos hablan primero (SSH, FTP, SMTP);
+    si callan, se les manda una petición HTTP mínima por si es un servidor
+    web. Devuelve la primera línea limpia o None."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as s:
+            s.settimeout(timeout)
+            try:
+                datos = s.recv(256)
+            except OSError:
+                datos = b""
+            if not datos:
+                s.sendall(b"HEAD / HTTP/1.0\r\n\r\n")
+                try:
+                    datos = s.recv(256)
+                except OSError:
+                    datos = b""
+    except OSError:
+        return None
+    if not datos:
+        return None
+    linea = datos.decode("utf-8", errors="replace").splitlines()[0].strip()
+    return linea[:120] or None
+
+
 def escanear(host: str, puertos: range, timeout: float, hilos: int) -> list[int]:
     with ThreadPoolExecutor(max_workers=hilos) as pool:
         resultados = pool.map(lambda p: probe(host, p, timeout), puertos)
@@ -36,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hasta", type=int, default=1024, help="Último puerto (defecto: 1024)")
     parser.add_argument("--timeout", type=float, default=1.0, help="Segundos por puerto (defecto: 1)")
     parser.add_argument("--hilos", type=int, default=100, help="Hilos en paralelo (defecto: 100)")
+    parser.add_argument("--sin-banner", action="store_true",
+                        help="No leer el banner de los puertos abiertos")
     args = parser.parse_args(argv)
 
     if not (1 <= args.desde <= args.hasta <= 65535):
@@ -56,7 +83,12 @@ def main(argv: list[str] | None = None) -> int:
             servicio = socket.getservbyport(puerto, "tcp")
         except OSError:
             servicio = "desconocido"
-        print(f"  {puerto}/tcp  {servicio}")
+        linea = f"  {puerto}/tcp  {servicio}"
+        if not args.sin_banner:
+            banner = leer_banner(ip, puerto, args.timeout)
+            if banner:
+                linea += f"  [{banner}]"
+        print(linea)
     return 0
 
 

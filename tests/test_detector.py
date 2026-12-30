@@ -157,3 +157,41 @@ class TestVentanaYDistribuido(unittest.TestCase):
         self.assertEqual(informe["alerts"], [])
         self.assertEqual(informe["rafagas"], [])
         self.assertEqual(informe["total_failed"], 6)
+
+
+class TestBanner(unittest.TestCase):
+    def _servidor(self, saludo: bytes):
+        import socket as _socket
+        import threading
+        servidor = _socket.socket()
+        servidor.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
+        servidor.bind(("127.0.0.1", 0))
+        servidor.listen(1)
+        puerto = servidor.getsockname()[1]
+
+        def atender():
+            conexion, _ = servidor.accept()
+            with conexion:
+                if saludo:
+                    conexion.sendall(saludo)
+                else:
+                    conexion.recv(256)
+                    conexion.sendall(b"HTTP/1.0 200 OK\r\n\r\n")
+            servidor.close()
+
+        threading.Thread(target=atender, daemon=True).start()
+        return puerto
+
+    def test_banner_que_habla_primero(self):
+        puerto = self._servidor(b"SSH-2.0-OpenSSH_9.6\r\n")
+        self.assertEqual(
+            escaner_puertos.leer_banner("127.0.0.1", puerto, 2.0),
+            "SSH-2.0-OpenSSH_9.6")
+
+    def test_banner_http_tras_peticion(self):
+        puerto = self._servidor(b"")
+        banner = escaner_puertos.leer_banner("127.0.0.1", puerto, 2.0)
+        self.assertIn("HTTP/1.0 200", banner)
+
+    def test_puerto_cerrado_sin_banner(self):
+        self.assertIsNone(escaner_puertos.leer_banner("127.0.0.1", 1, 0.5))
