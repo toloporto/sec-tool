@@ -347,12 +347,20 @@ necesita su regla en la cadena `DOCKER-USER` para quedar solo en la LAN.
 ## Auditor de secretos (curso 2, lección 4)
 
 `auditor_secretos.py` busca claves privadas, tokens y contraseñas en
-ficheros y directorios, y avisa si el fichero es legible por todos.
+ficheros y directorios, también con nombres en español como
+`SEC_TOOL_SMTP_CLAVE`, y avisa si el fichero es legible por todos.
 Nunca imprime el valor. Leer secretos de variables de entorno no se
 marca: es la práctica correcta.
 
+También escanea el historial completo de Git: borrar un secreto del
+fichero actual no basta si quedó en un commit anterior, y en ese caso
+la credencial debe revocarse o rotarse. Y comprueba que la
+configuración sensible tenga permisos 600 (700 en directorios).
+
 ```bash
 python3 auditor_secretos.py ~/sec-tool-github ~/.config/sec-tool
+python3 auditor_secretos.py --historial-git ~/sec-tool-github
+python3 auditor_secretos.py --permisos ~/.config/sec-tool ~/.ssh
 ```
 
 ## Auditor de actualizaciones (curso 2, lección 5)
@@ -411,6 +419,7 @@ propio sistema cuando entra en bucle.
 | Curso 2.2 | Auditor de autenticación ✅ | `urllib` |
 | Curso 2.3 | HTTPS en la LAN con Caddy ✅ | Caddy, TLS |
 | Curso 2.4 | Auditor de secretos ✅ | regex, permisos |
+| Extra | Credenciales: historial Git y permisos ✅ | git log, 600/700 |
 | Curso 2.5 | Auditor de actualizaciones ✅ | Docker |
 
 ## Estructura
