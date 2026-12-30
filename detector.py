@@ -31,6 +31,11 @@ PATRON_FALLO = re.compile(
     r"Failed (?:password|publickey) for (?:invalid user )?(?P<usuario>\S+) "
     r"from (?P<ip>\S+) port \d+"
 )
+# Dec 28 10:16:01 equipo sshd[1234]: Accepted password for antolin from 203.0.113.7 port 51240 ssh2
+PATRON_ACEPTADO = re.compile(
+    r"Accepted (?P<metodo>password|publickey) for (?P<usuario>\S+) "
+    r"from (?P<ip>\S+) port \d+"
+)
 PATRON_FECHA = re.compile(
     r"^(?P<fecha>[A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2}|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\S*)"
 )
@@ -59,6 +64,8 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
     lineas_por_log: dict[str, int] = {}
     fallos_pam = 0
     lineas_leidas = 0
+    aceptados: Counter[str] = Counter()
+    posibles_compromisos: list[dict] = []
 
     # De más antiguo a más reciente: con «auth.log*» el shell entrega primero
     # el log actual y luego los rotados, y primera_vez/ultima_vez saldrían
@@ -75,6 +82,26 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
                     programas[programa.group("programa")] += 1
                 if "authentication failure" in linea:
                     fallos_pam += 1
+                aceptado = PATRON_ACEPTADO.search(linea)
+                if aceptado:
+                    try:
+                        ip_ok = str(ipaddress.ip_address(aceptado.group("ip")))
+                    except ValueError:
+                        ip_ok = None
+                    if ip_ok:
+                        aceptados[ip_ok] += 1
+                        # La señal más grave: una IP que ya acumulaba fallos
+                        # suficientes para alertar consigue entrar.
+                        if intentos[ip_ok] >= umbral:
+                            fecha_ok = PATRON_FECHA.match(linea)
+                            posibles_compromisos.append({
+                                "ip": ip_ok,
+                                "usuario": aceptado.group("usuario"),
+                                "metodo": aceptado.group("metodo"),
+                                "intentos_previos": intentos[ip_ok],
+                                "fecha": fecha_ok.group("fecha") if fecha_ok else None,
+                            })
+                    continue
                 coincidencia = PATRON_FALLO.search(linea)
                 if not coincidencia:
                     continue
@@ -117,6 +144,9 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
         "ips_distintas": len(intentos),
         "top_ips": [detalle(ip, n) for ip, n in ordenadas[:top]],
         "alerts": [detalle(ip, n) for ip, n in ordenadas if n >= umbral],
+        "total_aceptados": sum(aceptados.values()),
+        "aceptados_por_ip": dict(aceptados.most_common()),
+        "posibles_compromisos": posibles_compromisos,
     }
 
 
@@ -163,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.salida:
         args.salida.write_text(texto + "\n", encoding="utf-8")
 
-    return 1 if informe["alerts"] else 0
+    return 1 if informe["alerts"] or informe["posibles_compromisos"] else 0
 
 
 if __name__ == "__main__":

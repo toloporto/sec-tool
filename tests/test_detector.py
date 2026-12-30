@@ -87,3 +87,29 @@ class TestEscaner(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAceptados(unittest.TestCase):
+    def _informe(self, lineas, umbral=3):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "auth.log"
+            ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+            return detector.analizar([ruta], umbral=umbral, top=10)
+
+    def test_aceptado_tras_fallos_es_posible_compromiso(self):
+        fallo = ("Dec 28 10:0{i}:00 equipo sshd[1]: Failed password for "
+                 "antolin from 203.0.113.7 port 5000{i} ssh2")
+        lineas = [fallo.format(i=i) for i in range(3)]
+        lineas.append("Dec 28 10:05:00 equipo sshd[1]: Accepted password "
+                      "for antolin from 203.0.113.7 port 50009 ssh2")
+        informe = self._informe(lineas)
+        self.assertEqual(informe["total_aceptados"], 1)
+        self.assertEqual(len(informe["posibles_compromisos"]), 1)
+        self.assertEqual(informe["posibles_compromisos"][0]["intentos_previos"], 3)
+
+    def test_aceptado_sin_fallos_previos_no_es_compromiso(self):
+        lineas = ["Dec 28 10:05:00 equipo sshd[1]: Accepted publickey "
+                  "for antolin from 192.0.2.10 port 50009 ssh2"]
+        informe = self._informe(lineas)
+        self.assertEqual(informe["total_aceptados"], 1)
+        self.assertEqual(informe["posibles_compromisos"], [])

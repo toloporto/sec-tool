@@ -19,6 +19,10 @@ Solo usa la biblioteca estándar: **no necesita venv ni instalar paquetes**
 - Acepta varios logs a la vez, incluidos los rotados `auth.log.1` y
   `auth.log.2.gz`.
 - Genera alertas para las IPs que llegan al umbral (5 por defecto).
+- Detecta accesos aceptados (`Accepted password/publickey`) y marca como
+  `posibles_compromisos` los que llegan desde una IP que ya acumulaba
+  fallos suficientes para alertar: la señal de que un ataque pudo tener
+  éxito.
 - Resume el contexto: líneas por fichero, programas que más escriben en el
   log y fallos de autenticación PAM (`authentication failure`), útil para
   detectar un servicio que llena el log aunque no haya ataques SSH.
@@ -212,6 +216,7 @@ propio sistema cuando entra en bucle.
 | 3 | Notificación por email sin repetir alertas ✅ | `smtplib` |
 | 4 | Gráficas de actividad en HTML/SVG ✅ | biblioteca estándar (sin `matplotlib`) |
 | 5 | Envío a Wazuh/ELK (NDJSON, syslog, _bulk) ✅ | biblioteca estándar (sin `requests`) |
+| Curso 1 | Accesos aceptados y posibles compromisos ✅ | `re` |
 
 ## Estructura
 
