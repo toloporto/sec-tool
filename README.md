@@ -306,6 +306,18 @@ La unidad systemd carga ese archivo con `EnvironmentFile` y ejecuta el
 vigilante con `--notificar`. Si el envío falla, la pasada no se tumba y
 el estado no se actualiza: la siguiente hora reintenta.
 
+## Auditor web de cabeceras (curso 2, lección 1)
+
+`auditor_web.py` puntúa de 0 a 100 las cabeceras de seguridad de un
+servicio web propio: CSP, `nosniff`, anti-iframe, Referrer-Policy,
+Permissions-Policy, HSTS con HTTPS y Cache-Control, y avisa si
+`Server` revela la versión.
+
+```bash
+python3 auditor_web.py http://127.0.0.1:3000
+python3 auditor_web.py https://tu-servicio --json
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -348,6 +360,7 @@ propio sistema cuando entra en bucle.
 | Curso 7 | Vigilante con systemd timer ✅ | `pathlib`, systemd |
 | Curso 9 | ufw activo sin romper Docker ✅ | ufw, `DOCKER-USER` |
 | Curso 10 | Vigilante con aviso por email ✅ | `smtplib`, systemd |
+| Curso 2.1 | Auditor web de cabeceras ✅ | `urllib` |
 
 ## Estructura
 
@@ -361,6 +374,7 @@ sec-tool/
 ├── reglas.py                # detecciones MITRE ATT&CK con severidad
 ├── bloqueador.py            # bloqueo ufw en seco, con caducidad
 ├── vigilante.py             # pasada completa para systemd timer
+├── auditor_web.py           # cabeceras de seguridad HTTP
 ├── systemd/                 # sec-tool.service y sec-tool.timer
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
