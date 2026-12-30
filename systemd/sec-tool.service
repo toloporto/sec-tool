@@ -6,7 +6,8 @@ After=network.target
 Type=oneshot
 User=antolin
 WorkingDirectory=/home/antolin/sec-tool-github
-ExecStart=/usr/bin/python3 vigilante.py /var/log/auth.log
+EnvironmentFile=-/home/antolin/.config/sec-tool/smtp.env
+ExecStart=/usr/bin/python3 vigilante.py /var/log/auth.log --notificar
 # Mínimo privilegio: lee logs (grupo adm) y escribe solo su estado.
 NoNewPrivileges=true
 ProtectSystem=strict

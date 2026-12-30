@@ -283,6 +283,29 @@ sudo ufw reload
 `--ctorigdstport` es la clave: en `DOCKER-USER` el destino ya es el
 contenedor, pero conntrack recuerda el puerto original publicado.
 
+## Vigilante con aviso por email (curso, lección 10)
+
+`vigilante.py --notificar` encadena la pasada horaria con el notificador
+de la fase 3: email solo de alertas nuevas o escaladas, con el estado en
+`~/.local/state/sec-tool/avisos.json`. Las credenciales SMTP viven en
+`~/.config/sec-tool/smtp.env` (permisos 600), nunca en el repo:
+
+```bash
+mkdir -p ~/.config/sec-tool
+cat > ~/.config/sec-tool/smtp.env <<'EOF'
+SEC_TOOL_SMTP_HOST=smtp.gmail.com
+SEC_TOOL_SMTP_USUARIO=tu-cuenta@gmail.com
+SEC_TOOL_SMTP_CLAVE=contraseña-de-aplicación
+SEC_TOOL_DESTINO=tu-cuenta@gmail.com
+EOF
+chmod 600 ~/.config/sec-tool/smtp.env
+python3 vigilante.py /var/log/auth.log --notificar --seco   # prueba en seco
+```
+
+La unidad systemd carga ese archivo con `EnvironmentFile` y ejecuta el
+vigilante con `--notificar`. Si el envío falla, la pasada no se tumba y
+el estado no se actualiza: la siguiente hora reintenta.
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -324,6 +347,7 @@ propio sistema cuando entra en bucle.
 | Curso 6 | Bloqueo de IPs con ufw en seco ✅ | `subprocess`, `ipaddress` |
 | Curso 7 | Vigilante con systemd timer ✅ | `pathlib`, systemd |
 | Curso 9 | ufw activo sin romper Docker ✅ | ufw, `DOCKER-USER` |
+| Curso 10 | Vigilante con aviso por email ✅ | `smtplib`, systemd |
 
 ## Estructura
 

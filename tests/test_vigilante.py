@@ -42,3 +42,28 @@ class TestVigilante(unittest.TestCase):
         self.assertIn("NoNewPrivileges=true", servicio)
         self.assertIn("ProtectSystem=strict", servicio)
         self.assertIn("Persistent=true", timer)
+
+
+class TestNotificar(unittest.TestCase):
+    def _resultado(self):
+        return {"informe": {"alerts": [{"ip": "203.0.113.7", "intentos": 6,
+                                        "usuarios": {"root": 6}}],
+                            "timestamp": "2026-12-30T13:00:00"},
+                "detecciones": []}
+
+    def test_seco_no_envia_ni_crea_estado(self):
+        with tempfile.TemporaryDirectory() as d:
+            salida = Path(d)
+            texto = vigilante.notificar(self._resultado(), salida, seco=True)
+            self.assertIn("--seco", texto)
+            self.assertFalse((salida / "avisos.json").exists())
+
+    def test_envio_actualiza_estado_y_deduplica(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            salida = Path(d)
+            with patch.object(vigilante.notificador, "enviar") as enviar:
+                vigilante.notificar(self._resultado(), salida)
+                enviar.assert_called_once()
+                texto = vigilante.notificar(self._resultado(), salida)
+            self.assertIn("Sin alertas nuevas", texto)

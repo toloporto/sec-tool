@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import detector
+import notificador
 import reglas
 
 
@@ -34,6 +35,32 @@ def pasada(logs: list[Path], salida_dir: Path, umbral: int = 5,
         json.dumps(detecciones, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8")
     return {"informe": informe, "detecciones": detecciones}
+
+
+def notificar(resultado: dict, salida_dir: Path, seco: bool = False) -> str:
+    """Avisa por email de alertas nuevas, con la deduplicación de fase 3."""
+    import json as _json
+    import os
+
+    informe = resultado["informe"]
+    ruta_estado = salida_dir / "avisos.json"
+    estado = {}
+    if ruta_estado.exists():
+        estado = _json.loads(ruta_estado.read_text(encoding="utf-8"))
+    nuevas = notificador.alertas_nuevas(informe, estado)
+    if not nuevas:
+        return "Sin alertas nuevas: no se envía email."
+    remitente = os.environ.get("SEC_TOOL_SMTP_USUARIO", "sec-tool@localhost")
+    destino = os.environ.get("SEC_TOOL_DESTINO", remitente)
+    correo = notificador.componer_correo(nuevas, informe, remitente, destino)
+    if seco:
+        return (f"[--seco] Se enviaría a {destino}: {correo['Subject']}")
+    notificador.enviar(correo)  # si falla, el estado no se toca y se reintenta
+    ruta_estado.write_text(
+        _json.dumps(notificador.actualizar_estado(estado, nuevas, informe),
+                    indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8")
+    return f"Aviso enviado a {destino} con {len(nuevas)} alerta(s) nueva(s)."
 
 
 def resumen(resultado: dict) -> str:
@@ -55,6 +82,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="Dónde guardar informe y detecciones")
     parser.add_argument("--umbral", type=int, default=5)
     parser.add_argument("--ventana-minutos", type=int, default=10)
+    parser.add_argument("--notificar", action="store_true",
+                        help="Avisar por email de alertas nuevas "
+                             "(variables SEC_TOOL_SMTP_*)")
+    parser.add_argument("--seco", action="store_true",
+                        help="Con --notificar: mostrar el aviso sin enviarlo")
     args = parser.parse_args(argv)
 
     try:
@@ -66,6 +98,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(resumen(resultado))
+    if args.notificar:
+        try:
+            print(notificar(resultado, args.salida_dir, seco=args.seco))
+        except Exception as e:  # SMTP/configuración: avisar, no tumbar la pasada
+            print(f"sec-tool: no se pudo enviar el aviso: {e}",
+                  file=sys.stderr)
     graves = any(d["severidad"] in ("alta", "critica")
                  for d in resultado["detecciones"])
     return 1 if graves else 0
