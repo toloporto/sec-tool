@@ -26,6 +26,11 @@ Solo usa la biblioteca estándar: **no necesita venv ni instalar paquetes**
 - Resume el contexto: líneas por fichero, programas que más escriben en el
   log y fallos de autenticación PAM (`authentication failure`), útil para
   detectar un servicio que llena el log aunque no haya ataques SSH.
+- Detecta ráfagas: fallos concentrados en una ventana de tiempo
+  (`--ventana-minutos`, 10 por defecto), al estilo fail2ban, y ataques
+  distribuidos: 10 o más IPs distintas contra el mismo usuario dentro de
+  la ventana, aunque ninguna supere el umbral por sí sola.
+- `--permitidas ip1,ip2`: IPs conocidas que no generan alertas.
 - Códigos de salida pensados para cron: `0` sin alertas, `1` con alertas,
   `2` error al leer el log.
 
@@ -217,6 +222,7 @@ propio sistema cuando entra en bucle.
 | 4 | Gráficas de actividad en HTML/SVG ✅ | biblioteca estándar (sin `matplotlib`) |
 | 5 | Envío a Wazuh/ELK (NDJSON, syslog, _bulk) ✅ | biblioteca estándar (sin `requests`) |
 | Curso 1 | Accesos aceptados y posibles compromisos ✅ | `re` |
+| Curso 2 | Ventana temporal, ataque distribuido y lista blanca ✅ | `datetime` |
 
 ## Estructura
 

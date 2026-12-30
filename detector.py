@@ -22,7 +22,7 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # Dec 28 10:15:01 equipo sshd[1234]: Failed password for invalid user admin from 203.0.113.7 port 51234 ssh2
@@ -47,6 +47,21 @@ PATRON_PROGRAMA = re.compile(
 )
 
 
+def parsear_fecha(texto: str) -> datetime | None:
+    """Convierte la fecha del log (clásica o ISO) a datetime, o None."""
+    texto = " ".join(texto.split())
+    try:
+        return datetime.fromisoformat(texto)
+    except ValueError:
+        pass
+    try:
+        # Formato clásico sin año: se asume el año actual.
+        return datetime.strptime(texto, "%b %d %H:%M:%S").replace(
+            year=datetime.now().year)
+    except ValueError:
+        return None
+
+
 def abrir_log(ruta: Path):
     """Abre un log normal o comprimido (.gz) en modo texto."""
     if ruta.suffix == ".gz":
@@ -54,7 +69,10 @@ def abrir_log(ruta: Path):
     return ruta.open(encoding="utf-8", errors="replace")
 
 
-def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
+def analizar(rutas: list[Path], umbral: int, top: int,
+             ventana_minutos: int = 10,
+             permitidas: set[str] | None = None) -> dict:
+    permitidas = permitidas or set()
     intentos: Counter[str] = Counter()
     usuarios: dict[str, Counter[str]] = defaultdict(Counter)
     primera_vez: dict[str, str] = {}
@@ -66,6 +84,8 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
     lineas_leidas = 0
     aceptados: Counter[str] = Counter()
     posibles_compromisos: list[dict] = []
+    momentos: dict[str, list[datetime]] = defaultdict(list)
+    momentos_usuario: dict[str, list[tuple[datetime, str]]] = defaultdict(list)
 
     # De más antiguo a más reciente: con «auth.log*» el shell entrega primero
     # el log actual y luego los rotados, y primera_vez/ultima_vez saldrían
@@ -115,6 +135,10 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
                 usuarios[ip][usuario] += 1
                 fecha = PATRON_FECHA.match(linea)
                 if fecha:
+                    momento = parsear_fecha(fecha.group("fecha"))
+                    if momento:
+                        momentos[ip].append(momento)
+                        momentos_usuario[usuario].append((momento, ip))
                     primera_vez.setdefault(ip, fecha.group("fecha"))
                     ultima_vez[ip] = fecha.group("fecha")
                     hora = re.search(r"(\d{2}):\d{2}:\d{2}", fecha.group("fecha"))
@@ -131,6 +155,51 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
         }
 
     ordenadas = intentos.most_common()
+
+    # Ráfagas: máximo de fallos de una IP dentro de la ventana temporal.
+    # Distingue un ataque concentrado de un goteo repartido en horas.
+    ventana = timedelta(minutes=ventana_minutos)
+    rafagas = []
+    for ip, lista in momentos.items():
+        if ip in permitidas:
+            continue
+        lista.sort()
+        mejor = inicio_mejor = 0
+        j = 0
+        for i, momento in enumerate(lista):
+            while momento - lista[j] > ventana:
+                j += 1
+            if i - j + 1 > mejor:
+                mejor, inicio_mejor = i - j + 1, j
+        if mejor >= umbral:
+            rafagas.append({
+                "ip": ip,
+                "fallos_en_ventana": mejor,
+                "ventana_minutos": ventana_minutos,
+                "desde": lista[inicio_mejor].isoformat(timespec="seconds"),
+            })
+    rafagas.sort(key=lambda r: -r["fallos_en_ventana"])
+
+    # Ataque distribuido: muchas IPs distintas contra el mismo usuario
+    # dentro de la ventana, aunque ninguna supere el umbral por sí sola.
+    distribuidos = []
+    for usuario, lista in momentos_usuario.items():
+        lista = sorted((m, ip) for m, ip in lista if ip not in permitidas)
+        mejor_ips: set[str] = set()
+        j = 0
+        for i, (momento, _ip) in enumerate(lista):
+            while momento - lista[j][0] > ventana:
+                j += 1
+            ips_ventana = {ip for _m, ip in lista[j:i + 1]}
+            if len(ips_ventana) > len(mejor_ips):
+                mejor_ips = ips_ventana
+        if len(mejor_ips) >= 10:
+            distribuidos.append({
+                "usuario": usuario,
+                "ips_distintas_en_ventana": len(mejor_ips),
+                "ventana_minutos": ventana_minutos,
+            })
+
     return {
         "timestamp": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "logs": [str(r) for r in rutas],
@@ -143,10 +212,13 @@ def analizar(rutas: list[Path], umbral: int, top: int) -> dict:
         "total_failed": sum(intentos.values()),
         "ips_distintas": len(intentos),
         "top_ips": [detalle(ip, n) for ip, n in ordenadas[:top]],
-        "alerts": [detalle(ip, n) for ip, n in ordenadas if n >= umbral],
+        "alerts": [detalle(ip, n) for ip, n in ordenadas if n >= umbral and ip not in permitidas],
         "total_aceptados": sum(aceptados.values()),
         "aceptados_por_ip": dict(aceptados.most_common()),
-        "posibles_compromisos": posibles_compromisos,
+        "posibles_compromisos": [c for c in posibles_compromisos if c["ip"] not in permitidas],
+        "ventana_minutos": ventana_minutos,
+        "rafagas": rafagas,
+        "ataques_distribuidos": distribuidos,
     }
 
 
@@ -164,6 +236,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="Intentos a partir de los que una IP genera alerta (defecto: 5)")
     parser.add_argument("--top", type=int, default=10,
                         help="Cuántas IPs mostrar en top_ips (defecto: 10)")
+    parser.add_argument("--ventana-minutos", type=int, default=10,
+                        help="Ventana para detectar ráfagas y ataques distribuidos (defecto: 10)")
+    parser.add_argument("--permitidas", default="",
+                        help="IPs conocidas separadas por comas: no generan alertas")
     parser.add_argument("--salida", type=Path,
                         help="Guardar también el informe JSON en este fichero")
     args = parser.parse_args(argv)
@@ -173,7 +249,10 @@ def main(argv: list[str] | None = None) -> int:
 
     rutas = [Path(r) for r in args.logs]
     try:
-        informe = analizar(rutas, args.umbral, args.top)
+        permitidas = {ip.strip() for ip in args.permitidas.split(",") if ip.strip()}
+        informe = analizar(rutas, args.umbral, args.top,
+                           ventana_minutos=args.ventana_minutos,
+                           permitidas=permitidas)
     except FileNotFoundError as e:
         print(f"Error: no existe {e.filename}.", file=sys.stderr)
         print("Si es /var/log/auth.log, puede que el servidor SSH no esté instalado "
@@ -193,7 +272,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.salida:
         args.salida.write_text(texto + "\n", encoding="utf-8")
 
-    return 1 if informe["alerts"] or informe["posibles_compromisos"] else 0
+    return 1 if (informe["alerts"] or informe["posibles_compromisos"]
+                 or informe["rafagas"] or informe["ataques_distribuidos"]) else 0
 
 
 if __name__ == "__main__":

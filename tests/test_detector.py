@@ -113,3 +113,47 @@ class TestAceptados(unittest.TestCase):
         informe = self._informe(lineas)
         self.assertEqual(informe["total_aceptados"], 1)
         self.assertEqual(informe["posibles_compromisos"], [])
+
+
+class TestVentanaYDistribuido(unittest.TestCase):
+    def _informe(self, lineas, **kw):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = Path(d) / "auth.log"
+            ruta.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+            return detector.analizar([ruta], umbral=5, top=10, **kw)
+
+    def test_rafaga_en_ventana(self):
+        lineas = [f"Dec 28 10:00:{i:02d} eq sshd[1]: Failed password for "
+                  f"antolin from 203.0.113.7 port {50000+i} ssh2"
+                  for i in range(6)]
+        informe = self._informe(lineas)
+        self.assertEqual(len(informe["rafagas"]), 1)
+        self.assertEqual(informe["rafagas"][0]["fallos_en_ventana"], 6)
+
+    def test_goteo_no_es_rafaga(self):
+        lineas = [f"Dec 28 {10+h}:00:00 eq sshd[1]: Failed password for "
+                  f"antolin from 198.51.100.9 port {51000+h} ssh2"
+                  for h in range(6)]
+        informe = self._informe(lineas)
+        self.assertEqual(informe["rafagas"], [])
+        self.assertEqual(len(informe["alerts"]), 1)  # total sí supera umbral
+
+    def test_ataque_distribuido(self):
+        lineas = []
+        for n in range(12):
+            lineas.append(f"Dec 28 16:00:00 eq sshd[1]: Failed password for "
+                          f"root from 192.0.2.{n+1} port {52000+n} ssh2")
+        informe = self._informe(lineas)
+        self.assertEqual(informe["alerts"], [])
+        self.assertEqual(len(informe["ataques_distribuidos"]), 1)
+        self.assertEqual(
+            informe["ataques_distribuidos"][0]["ips_distintas_en_ventana"], 12)
+
+    def test_ip_permitida_no_alerta(self):
+        lineas = [f"Dec 28 10:00:{i:02d} eq sshd[1]: Failed password for "
+                  f"antolin from 203.0.113.7 port {50000+i} ssh2"
+                  for i in range(6)]
+        informe = self._informe(lineas, permitidas={"203.0.113.7"})
+        self.assertEqual(informe["alerts"], [])
+        self.assertEqual(informe["rafagas"], [])
+        self.assertEqual(informe["total_failed"], 6)
