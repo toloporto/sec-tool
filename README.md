@@ -355,6 +355,16 @@ marca: es la práctica correcta.
 python3 auditor_secretos.py ~/sec-tool-github ~/.config/sec-tool
 ```
 
+## Auditor de actualizaciones (curso 2, lección 5)
+
+`auditor_actualizaciones.py` revisa tus imágenes Docker: avisa de
+etiquetas `latest` sin fijar y de imágenes viejas con parches
+probables pendientes. No actualiza nada por su cuenta.
+
+```bash
+python3 auditor_actualizaciones.py --dias 90
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -401,6 +411,7 @@ propio sistema cuando entra en bucle.
 | Curso 2.2 | Auditor de autenticación ✅ | `urllib` |
 | Curso 2.3 | HTTPS en la LAN con Caddy ✅ | Caddy, TLS |
 | Curso 2.4 | Auditor de secretos ✅ | regex, permisos |
+| Curso 2.5 | Auditor de actualizaciones ✅ | Docker |
 
 ## Estructura
 
