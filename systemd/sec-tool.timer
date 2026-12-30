@@ -1,0 +1,11 @@
+[Unit]
+Description=Ejecutar el vigilante sec-tool cada hora
+
+[Timer]
+OnCalendar=hourly
+# Si el equipo estaba apagado, recupera la pasada al arrancar.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

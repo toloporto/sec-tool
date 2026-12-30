@@ -239,6 +239,23 @@ sudo python3 bloqueador.py detecciones.json --aplicar
 python3 bloqueador.py --limpiar-caducados
 ```
 
+## Vigilante con systemd timer (curso, lección 7)
+
+`vigilante.py` encadena detector y reglas en una pasada, guarda
+`informe.json` y `detecciones.json` en `~/.local/state/sec-tool` y
+resume en una línea para el journal. Las unidades de `systemd/` lo
+ejecutan cada hora con `Persistent=true` —recupera pasadas perdidas al
+arrancar— y mínimo privilegio (`NoNewPrivileges`, `ProtectSystem`).
+
+```bash
+python3 vigilante.py /var/log/auth.log
+mkdir -p ~/.local/state/sec-tool
+sudo cp systemd/sec-tool.service systemd/sec-tool.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now sec-tool.timer
+systemctl list-timers sec-tool.timer
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -278,6 +295,7 @@ propio sistema cuando entra en bucle.
 | Curso 4 | Banner grabbing en el escáner ✅ | `socket` |
 | Curso 5 | Reglas de detección MITRE ATT&CK ✅ | `json` |
 | Curso 6 | Bloqueo de IPs con ufw en seco ✅ | `subprocess`, `ipaddress` |
+| Curso 7 | Vigilante con systemd timer ✅ | `pathlib`, systemd |
 
 ## Estructura
 
@@ -290,6 +308,8 @@ sec-tool/
 ├── auditor_ssh.py           # puntuación y hallazgos de sshd_config
 ├── reglas.py                # detecciones MITRE ATT&CK con severidad
 ├── bloqueador.py            # bloqueo ufw en seco, con caducidad
+├── vigilante.py             # pasada completa para systemd timer
+├── systemd/                 # sec-tool.service y sec-tool.timer
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
@@ -300,7 +320,8 @@ sec-tool/
 │   ├── test_exportador_siem.py
 │   ├── test_auditor_ssh.py
 │   ├── test_reglas.py
-│   └── test_bloqueador.py
+│   ├── test_bloqueador.py
+│   └── test_vigilante.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
