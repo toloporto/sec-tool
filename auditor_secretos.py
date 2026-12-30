@@ -13,6 +13,7 @@ esa credencial; reescribir el historial por sí solo no la invalida.
 from __future__ import annotations
 
 import argparse
+import html as html_mod
 import subprocess
 import json
 import re
@@ -164,6 +165,74 @@ def revisar_permisos(rutas) -> list[dict]:
     return hallazgos
 
 
+
+def _barras(conteo: dict, color: str) -> str:
+    if not conteo:
+        return "<p>Sin hallazgos.</p>"
+    maximo = max(conteo.values()) or 1
+    filas = []
+    for i, (etiqueta, valor) in enumerate(sorted(conteo.items())):
+        y = i * 28
+        ancho = round(360 * valor / maximo)
+        filas.append(
+            f'<text x="172" y="{y + 18}" text-anchor="end" font-size="13">'
+            f'{html_mod.escape(str(etiqueta))}</text>'
+            f'<rect x="180" y="{y + 4}" width="{ancho}" height="17" rx="3" '
+            f'fill="{color}"/><text x="{188 + ancho}" y="{y + 18}" '
+            f'font-size="13">{valor}</text>')
+    alto = 28 * len(conteo)
+    return (f'<svg width="620" height="{alto}" viewBox="0 0 620 {alto}" '
+            f'role="img">{"".join(filas)}</svg>')
+
+
+def generar_html(hallazgos: list[dict]) -> str:
+    """Panel gráfico autocontenido: sin JavaScript ni recursos externos.
+
+    Nunca incluye valores de secretos, solo tipos, rutas y permisos.
+    """
+    por_gravedad, por_origen = {}, {}
+    for h in hallazgos:
+        por_gravedad[h["gravedad"]] = por_gravedad.get(h["gravedad"], 0) + 1
+        origen = h.get("origen", "ficheros")
+        por_origen[origen] = por_origen.get(origen, 0) + 1
+    estado = "✅ Sin secretos a la vista ni permisos inseguros" if not hallazgos \
+        else f"⚠️ {len(hallazgos)} hallazgo(s): revoca o rota la credencial afectada"
+    color = "#15803d" if not hallazgos else "#b91c1c"
+    filas = "".join(
+        "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
+            html_mod.escape(str(h["gravedad"])),
+            html_mod.escape(str(h.get("origen", "ficheros"))),
+            html_mod.escape(str(h.get("fichero", ""))),
+            html_mod.escape(str(h["tipo"])))
+        for h in hallazgos) or \
+        '<tr><td colspan="4">Nada que corregir.</td></tr>'
+    return f"""<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sec-tool · Auditor de credenciales</title>
+<style>
+body{{font-family:system-ui,sans-serif;margin:2rem auto;max-width:760px;
+padding:0 1rem;color:#111827;background:#f9fafb}}
+h1{{font-size:1.5rem}} .estado{{font-size:1.15rem;font-weight:700;
+color:{color};background:#fff;border:1px solid #e5e7eb;border-radius:12px;
+padding:1rem}} section{{background:#fff;border:1px solid #e5e7eb;
+border-radius:12px;padding:1rem;margin-top:1rem;overflow-x:auto}}
+table{{border-collapse:collapse;width:100%}} td,th{{text-align:left;
+padding:.45rem;border-bottom:1px solid #e5e7eb;font-size:.92rem}}
+small{{color:#6b7280}}</style></head><body>
+<h1>🔐 sec-tool · Auditor de credenciales</h1>
+<p class="estado">{html_mod.escape(estado)}</p>
+<section><h2>Hallazgos por gravedad</h2>{_barras(por_gravedad, "#b91c1c")}</section>
+<section><h2>Hallazgos por origen</h2>{_barras(por_origen, "#2563eb")}</section>
+<section><h2>Detalle</h2><table><tr><th>Gravedad</th><th>Origen</th>
+<th>Fichero</th><th>Tipo</th></tr>{filas}</table>
+<p><small>El informe nunca contiene valores de secretos. Si un secreto
+quedó en el historial de Git, hay que revocarlo o rotarlo: borrarlo no
+basta. Permisos recomendados: 600 en ficheros, 700 en directorios.</small></p>
+</section></body></html>
+"""
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rutas", nargs="*", help="Ficheros o directorios")
@@ -172,6 +241,8 @@ def main(argv=None) -> int:
     parser.add_argument("--permisos", nargs="+", metavar="RUTA",
                         help="Exige 600 en ficheros y 700 en directorios")
     parser.add_argument("--json", action="store_true", help="Salida JSON")
+    parser.add_argument("--html", metavar="RUTA",
+                        help="Genera un panel gráfico HTML autocontenido")
     args = parser.parse_args(argv)
     if not args.rutas and not args.historial_git and not args.permisos:
         parser.error("indica rutas, --historial-git o --permisos")
@@ -190,6 +261,9 @@ def main(argv=None) -> int:
             return 2
     if args.permisos:
         todos.extend(revisar_permisos(args.permisos))
+    if args.html:
+        Path(args.html).write_text(generar_html(todos), encoding="utf-8")
+        print(f"Panel gráfico escrito en {args.html}")
     if args.json:
         print(json.dumps(todos, indent=2, ensure_ascii=False))
     elif not todos:

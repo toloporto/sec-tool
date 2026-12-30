@@ -49,6 +49,16 @@ class TestSecretos(unittest.TestCase):
             os.chmod(d, 0o700); os.chmod(f, 0o600)
             self.assertEqual(auditor_secretos.revisar_permisos([d]), [])
 
+    def test_panel_html_sin_valores(self):
+        limpio = auditor_secretos.generar_html([])
+        self.assertIn("Sin secretos", limpio)
+        sucio = auditor_secretos.generar_html([{
+            "gravedad": "alta", "origen": "historial-git",
+            "fichero": ".env", "tipo": "credencial en configuración"}])
+        self.assertIn("historial-git", sucio)
+        self.assertIn("<svg", sucio)
+        self.assertNotIn("valor-real", sucio)
+
     def test_texto_limpio_sin_hallazgos(self):
         self.assertEqual(auditor_secretos.escanear_texto("hola mundo"), [])
 

@@ -361,6 +361,9 @@ configuración sensible tenga permisos 600 (700 en directorios).
 python3 auditor_secretos.py ~/sec-tool-github ~/.config/sec-tool
 python3 auditor_secretos.py --historial-git ~/sec-tool-github
 python3 auditor_secretos.py --permisos ~/.config/sec-tool ~/.ssh
+python3 auditor_secretos.py . --historial-git . \
+    --permisos ~/.config/sec-tool ~/.ssh --html informe-credenciales.html
+xdg-open informe-credenciales.html   # panel gráfico en el navegador
 ```
 
 ## Auditor de actualizaciones (curso 2, lección 5)
