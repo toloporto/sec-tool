@@ -188,6 +188,19 @@ o cuando sus intentos se duplican, igual que el aviso por email: el cron
 cada hora no inunda el SIEM. El estado solo se guarda si la salida tuvo
 éxito. Con `--seco` ves los eventos sin enviar nada.
 
+## Auditor de configuración SSH (curso, lección 3)
+
+`auditor_ssh.py` puntúa tu `sshd_config` de 0 a 100 aplicando los valores
+por defecto de OpenSSH cuando una directiva no aparece, y ordena los
+hallazgos por gravedad: contraseña activa, root directo, falta de
+`AllowUsers`, `MaxAuthTries` alto… Si no hay servidor SSH, lo dice y da
+la puntuación máxima: sin puerta no hay ataque.
+
+```bash
+python3 auditor_ssh.py            # audita /etc/ssh/sshd_config
+python3 auditor_ssh.py otra_ruta  # audita otro fichero
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -223,6 +236,7 @@ propio sistema cuando entra en bucle.
 | 5 | Envío a Wazuh/ELK (NDJSON, syslog, _bulk) ✅ | biblioteca estándar (sin `requests`) |
 | Curso 1 | Accesos aceptados y posibles compromisos ✅ | `re` |
 | Curso 2 | Ventana temporal, ataque distribuido y lista blanca ✅ | `datetime` |
+| Curso 3 | Auditor de configuración SSH ✅ | `re`, `json` |
 
 ## Estructura
 
@@ -232,6 +246,7 @@ sec-tool/
 ├── notificador.py           # aviso por email sin repetir alertas
 ├── graficas.py              # informe HTML con gráficas SVG
 ├── exportador_siem.py       # eventos ECS para Wazuh/ELK
+├── auditor_ssh.py           # puntuación y hallazgos de sshd_config
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
@@ -239,7 +254,8 @@ sec-tool/
 │   ├── test_detector.py
 │   ├── test_notificador.py
 │   ├── test_graficas.py
-│   └── test_exportador_siem.py
+│   ├── test_exportador_siem.py
+│   └── test_auditor_ssh.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
