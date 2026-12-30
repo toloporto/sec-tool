@@ -156,6 +156,29 @@ xdg-open informe.html
 
 El JSON incluye ahora `intentos_por_hora`, que alimenta la primera gráfica.
 
+## Exportar a un SIEM: Wazuh / ELK (fase 5)
+
+`exportador_siem.py` convierte las alertas del JSON en eventos tipo ECS
+(`@timestamp`, `source.ip`, `sec_tool.intentos`…) con tres salidas, todo
+con la biblioteca estándar, sin `requests`:
+
+```bash
+# 1) NDJSON para que lo recoja un agente de Wazuh o Filebeat
+python3 exportador_siem.py /tmp/informe.json --salida /var/log/sec-tool.ndjson --estado /var/log/sec-tool-siem-estado.json
+
+# 2) Syslog UDP a un colector (p. ej. el manager de Wazuh)
+python3 exportador_siem.py /tmp/informe.json --formato syslog --syslog 192.168.1.10:514
+
+# 3) Elasticsearch/OpenSearch por su API _bulk (clave por entorno)
+export SEC_TOOL_ES_API_KEY='tu-clave'
+python3 exportador_siem.py /tmp/informe.json --formato elasticsearch --url https://localhost:9200
+```
+
+Con `--estado` solo se exporta una IP la primera vez que supera el umbral
+o cuando sus intentos se duplican, igual que el aviso por email: el cron
+cada hora no inunda el SIEM. El estado solo se guarda si la salida tuvo
+éxito. Con `--seco` ves los eventos sin enviar nada.
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -188,7 +211,7 @@ propio sistema cuando entra en bucle.
 | 2 | Monitor con cron + escáner de puertos | `socket`, `concurrent.futures` |
 | 3 | Notificación por email sin repetir alertas ✅ | `smtplib` |
 | 4 | Gráficas de actividad en HTML/SVG ✅ | biblioteca estándar (sin `matplotlib`) |
-| 5 | Envío a Wazuh/ELK | `requests` |
+| 5 | Envío a Wazuh/ELK (NDJSON, syslog, _bulk) ✅ | biblioteca estándar (sin `requests`) |
 
 ## Estructura
 
@@ -197,13 +220,15 @@ sec-tool/
 ├── detector.py              # analizador de logs SSH
 ├── notificador.py           # aviso por email sin repetir alertas
 ├── graficas.py              # informe HTML con gráficas SVG
+├── exportador_siem.py       # eventos ECS para Wazuh/ELK
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
 ├── tests/
 │   ├── test_detector.py
 │   ├── test_notificador.py
-│   └── test_graficas.py
+│   ├── test_graficas.py
+│   └── test_exportador_siem.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
