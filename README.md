@@ -206,6 +206,23 @@ python3 auditor_ssh.py            # audita /etc/ssh/sshd_config
 python3 auditor_ssh.py otra_ruta  # audita otro fichero
 ```
 
+## Reglas de detección MITRE ATT&CK (curso, lección 5)
+
+`reglas.py` convierte el informe del detector en detecciones con técnica
+MITRE ATT&CK y severidad, ordenadas de mayor a menor urgencia:
+
+| Regla | MITRE | Severidad |
+|-------|-------|-----------|
+| Acceso aceptado tras fallos | T1078 Valid Accounts | crítica |
+| Ataque distribuido | T1110.004 Credential Stuffing | alta |
+| Ráfaga en ventana | T1110.001 Password Guessing | media |
+| Fuerza bruta lenta | T1110.001 Password Guessing | baja |
+
+```bash
+python3 detector.py /var/log/auth.log --salida informe.json
+python3 reglas.py informe.json
+```
+
 ## Caso real: 7 millones de líneas y ningún ataque
 
 La primera ejecución sobre un portátil Linux Mint real analizó 7.047.205
@@ -243,6 +260,7 @@ propio sistema cuando entra en bucle.
 | Curso 2 | Ventana temporal, ataque distribuido y lista blanca ✅ | `datetime` |
 | Curso 3 | Auditor de configuración SSH ✅ | `re`, `json` |
 | Curso 4 | Banner grabbing en el escáner ✅ | `socket` |
+| Curso 5 | Reglas de detección MITRE ATT&CK ✅ | `json` |
 
 ## Estructura
 
@@ -253,6 +271,7 @@ sec-tool/
 ├── graficas.py              # informe HTML con gráficas SVG
 ├── exportador_siem.py       # eventos ECS para Wazuh/ELK
 ├── auditor_ssh.py           # puntuación y hallazgos de sshd_config
+├── reglas.py                # detecciones MITRE ATT&CK con severidad
 ├── escaner_puertos.py       # escáner TCP con hilos
 ├── ejemplos/
 │   └── auth-ejemplo.log     # log ficticio para probar sin sudo
@@ -261,7 +280,8 @@ sec-tool/
 │   ├── test_notificador.py
 │   ├── test_graficas.py
 │   ├── test_exportador_siem.py
-│   └── test_auditor_ssh.py
+│   ├── test_auditor_ssh.py
+│   └── test_reglas.py
 └── .github/workflows/
     └── tests.yml            # CI: tests en cada push
 ```
